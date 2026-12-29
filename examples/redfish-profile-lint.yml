@@ -1,0 +1,20 @@
+name: Redfish profile lint
+
+on:
+  pull_request:
+    paths: ["**/*.json", ".redfish-profile-lint.toml", ".redfish-profile-lint-baseline.json"]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: sknrao/redfish-profile-lint@v0.1.0
+        with:
+          path: .
+          fail-on: error

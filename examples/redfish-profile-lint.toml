@@ -1,0 +1,13 @@
+# Copy to .redfish-profile-lint.toml at the root of your repository.
+# Relative paths are resolved from the directory containing this file.
+
+fail_on = "error"
+baseline = ".redfish-profile-lint-baseline.json"
+exclude = ["archive/**", "tests/fixtures/**"]
+disable = []
+
+[[suppress]]
+rule = "METADATA_MISMATCH"
+file = "profiles/Legacy.json"
+pointer = "/ProfileVersion"
+reason = "This file name is referenced by released tooling and cannot change."

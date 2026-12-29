@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "redfish-profile-lint"
+dynamic = ["version"]
+description = "Static linter for Redfish Interoperability Profiles"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.7"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.scripts]
+redfish-profile-lint = "redfish_profile_lint.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "pyyaml>=6"]
+
+[tool.hatch.version]
+path = "src/redfish_profile_lint/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/redfish_profile_lint"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

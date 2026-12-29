@@ -1,0 +1,91 @@
+name: redfish-profile-lint
+description: Lint Redfish Interoperability Profiles against the DMTF Redfish schemas.
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  path:
+    description: Newline-separated profile files or directories to lint.
+    default: .
+  redfish-ref:
+    description: Redfish-Publications commit or tag used for the schemas.
+    default: fa6d23d9709aef0aba4340ef6136d332a5c9f144
+  config:
+    description: Path to a configuration file. Defaults to .redfish-profile-lint.toml when present.
+    default: ""
+  baseline:
+    description: Path to a baseline file of accepted diagnostics.
+    default: ""
+  fail-on:
+    description: Lowest severity that fails the step (never, info, warning, error).
+    default: error
+  sarif-file:
+    description: Where to write the SARIF report.
+    default: redfish-profile-lint.sarif
+  upload-sarif:
+    description: Upload the SARIF report to GitHub code scanning. Requires security-events write permission.
+    default: "false"
+  extra-args:
+    description: Additional newline-separated command-line arguments.
+    default: ""
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report.
+    value: ${{ inputs.sarif-file }}
+  exit-code:
+    description: Exit code of redfish-profile-lint.
+    value: ${{ steps.lint.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+
+    - name: Install redfish-profile-lint
+      shell: bash
+      run: python -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
+
+    - name: Cache Redfish schemas
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/redfish-profile-lint
+        key: redfish-publications-${{ runner.os }}-${{ inputs.redfish-ref }}
+
+    - name: Run redfish-profile-lint
+      id: lint
+      shell: bash
+      env:
+        RPL_PATH: ${{ inputs.path }}
+        RPL_REF: ${{ inputs.redfish-ref }}
+        RPL_CONFIG: ${{ inputs.config }}
+        RPL_BASELINE: ${{ inputs.baseline }}
+        RPL_FAIL_ON: ${{ inputs.fail-on }}
+        RPL_SARIF: ${{ inputs.sarif-file }}
+        RPL_EXTRA: ${{ inputs.extra-args }}
+      run: |
+        export REDFISH_PROFILE_LINT_CACHE="$HOME/.cache/redfish-profile-lint"
+        args=(--fetch-redfish "$RPL_REF" --format github --sarif "$RPL_SARIF" --fail-on "$RPL_FAIL_ON")
+        [[ -n "$RPL_CONFIG" ]] && args+=(--config "$RPL_CONFIG")
+        [[ -n "$RPL_BASELINE" ]] && args+=(--baseline "$RPL_BASELINE")
+        while IFS= read -r line; do [[ -n "$line" ]] && args+=("$line"); done <<< "$RPL_EXTRA"
+        targets=()
+        while IFS= read -r line; do [[ -n "$line" ]] && targets+=("$line"); done <<< "$RPL_PATH"
+        code=0
+        redfish-profile-lint "${args[@]}" -- "${targets[@]}" || code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+
+    - name: Upload SARIF
+      if: inputs.upload-sarif == 'true' && steps.lint.outputs.exit-code != '2'
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: redfish-profile-lint
+
+    - name: Check result
+      if: steps.lint.outputs.exit-code != '0'
+      shell: bash
+      run: exit "${{ steps.lint.outputs.exit-code }}"
